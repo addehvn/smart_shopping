@@ -1,0 +1,22 @@
+import datetime
+import os 
+import jwt 
+JWT_SECRET_KEY=os.getenv('JWT_SECRET_KEY')
+
+def token_gen(userId):
+  payload={
+    'userId':userId,
+    'exp':datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=24)
+  }
+  token= jwt.encode(payload,JWT_SECRET_KEY,algorithm='HS256')
+  return token
+
+def token_verify(token):
+  payload=jwt.decode(
+    token,
+    JWT_SECRET_KEY,
+    algorithms=['HS256']
+  )
+  if jwt.ExpiredSignatureError:
+    return None 
+  return payload
