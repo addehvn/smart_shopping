@@ -1,12 +1,15 @@
 from flask import Blueprint,request,jsonify
 from server import mydb
 from jwt_handler import token_verify
+from price import calculate_price
 
 shopping_list_bp=Blueprint('shopping_lists',__name__)
 @shopping_list_bp.get('/all_lists/<int:userId>')
 def all_checklist(userId):
     cursor=mydb.cursor()
     token=request.headers.get('Authorization')
+    cursor.execute('USE smart_shopping')
+
     if not token:
         cursor.close()
         return jsonify({
@@ -29,8 +32,7 @@ def all_checklist(userId):
             "error":"Unauthorized!"
         }),403
     
-    sql='SELECT title , description , total_price , created_at FROM shopping_list WHERE userId=%s  '
-    cursor.execute('USE smart_shopping')
+    sql='SELECT title , description , total_price , created_at FROM shopping_list WHERE userId=%s'
     cursor.execute(sql,(userId,))
     result =cursor.fetchall()
     if not result:
@@ -46,8 +48,10 @@ def all_checklist(userId):
 @shopping_list_bp.get('/list/<int:listId>/<int:userId>')
 def shopping_list(listId,userId):
     cursor=mydb.cursor()
+    cursor.execute('USE smart_shopping')
     sql='SELECT title , description , total_price , created_at  FROM shopping_list WHERE listId=%s and userId=%s'
     token=request.headers.get('Authorization')
+
     if not token :
         cursor.close()
         return jsonify({
@@ -69,7 +73,7 @@ def shopping_list(listId,userId):
         return jsonify({
             'error':'Unauthorized!'
         }),403
-    cursor.execute('USE smart_shopping')
+    
     cursor.execute(sql,(listId,userId,))
     result= cursor.fetchone()
     if not result:
@@ -83,13 +87,14 @@ def shopping_list(listId,userId):
          'result':result
     }),200
 
-@shopping_list_bp.post('/new_list/<int:userId>')
-def new_shopping_list(userId):
+@shopping_list_bp.post('/new_list')
+def new_shopping_list():
       cursor=mydb.cursor()
       data=request.get_json()  
       title=data.get('title')
       description=data.get('description')
       token = request.headers.get('Authorization')
+      cursor.execute("USE smart_shopping")
 
       if not token:
           cursor.close()
@@ -106,17 +111,10 @@ def new_shopping_list(userId):
       if payload is None:
           cursor.close()
           return jsonify({'error':'Unauthorized'}),401
-      
-      if payload['userId']!=userId:
-          print(payload['userId'])
-          print(userId)
-          return jsonify({
-              'error':'token invlaid!'
-          }),403
-
+      userId=payload['userId']
+    
       sql = 'INSERT INTO shopping_list (title, description, userId) VALUES(%s, %s, %s)'
       val = (title,description,userId)
-      cursor.execute("USE smart_shopping")
       cursor.execute(sql,val)
       mydb.commit()
       cursor.close()
@@ -128,6 +126,7 @@ def new_shopping_list(userId):
 def update_list(listId,userId):
     data=request.get_json()
     cursor = mydb.cursor()
+    cursor.execute('USE smart_shopping')
     fields=[]
     values=[]
     token=request.headers.get('Authorization')
@@ -152,6 +151,15 @@ def update_list(listId,userId):
         return jsonify({
             'error':'Unauthorized!'
         }),403
+
+    cursor.execute('SELECT userId FROM shopping_list WHERE userId=%s AND listId=%s',(userId,listId))
+    check_user=cursor.fetchone()
+    if check_user is None :
+        cursor.close()
+        return jsonify({
+             'error':'list is not valid'
+        }),403
+    
     if 'title' in data:
         fields.append('title=%s')
         values.append(data['title'])
@@ -162,7 +170,6 @@ def update_list(listId,userId):
     if not fields:
         cursor.close()
         return jsonify({'error':'enter detail for update'}) , 400
-    cursor.execute('USE smart_shopping')
     cursor.execute("SELECT * FROM shopping_list WHERE listId=%s and userId=%s",(listId,userId))
     found = cursor.fetchone()
     if not found:
@@ -182,6 +189,7 @@ def update_list(listId,userId):
 def delete_list(listId,userId):
     cursor=mydb.cursor()
     token=request.headers.get('Authorization')
+    cursor.execute('USE smart_shopping')
     if not token :
         cursor.close()
         return jsonify({
@@ -203,7 +211,15 @@ def delete_list(listId,userId):
         return jsonify({
             'error':'Unauthorized!'
         }),403
-    cursor.execute('USE smart_shopping')
+
+    cursor.execute('SELECT userId FROM shopping_list WHERE userId=%s AND listId=%s',(userId,listId))
+    check_user=cursor.fetchone()
+    if check_user is None :
+        cursor.close()
+        return jsonify({
+            'error':'list is not valid'
+        }),403
+        
     cursor.execute('SELECT * FROM shopping_list WHERE listId=%s and userId=%s',(listId,userId))
     list_check=cursor.fetchone()
     if not  list_check:
