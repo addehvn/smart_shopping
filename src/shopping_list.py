@@ -88,7 +88,9 @@ def new_shopping_list(userId):
       cursor=mydb.cursor()
       data=request.get_json()  
       title=data.get('title')
+      description=data.get('description')
       token = request.headers.get('Authorization')
+
       if not token:
           cursor.close()
           return jsonify({
@@ -103,12 +105,15 @@ def new_shopping_list(userId):
       payload=token_verify(token)
       if payload is None:
           cursor.close()
-          return jsonify({'error':'token expired'}),401
+          return jsonify({'error':'Unauthorized'}),401
+      
       if payload['userId']!=userId:
+          print(payload['userId'])
+          print(userId)
           return jsonify({
-              'error':'Unauthorized!'
+              'error':'token invlaid!'
           }),403
-      description=data.get('description')
+
       sql = 'INSERT INTO shopping_list (title, description, userId) VALUES(%s, %s, %s)'
       val = (title,description,userId)
       cursor.execute("USE smart_shopping")

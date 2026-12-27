@@ -54,10 +54,10 @@ def user_login(userId):
         if not password:
             return jsonify({"error":"password cannot be empty"}),400
         cursor.execute('USE smart_shopping')
-        sql='SELECT email ,password FROM users WHERE email=%s'
+        sql='SELECT userId ,email ,password FROM users WHERE email=%s'
         cursor.execute(sql,(email,))
         user=cursor.fetchone()
-        db_userId,db_password=user
+        db_userId,db_email,db_password=user
         check_password=bcrypt.checkpw(password.encode('utf-8'),db_password.encode('utf-8'))
         token=token_gen(db_userId)
         if not user: 

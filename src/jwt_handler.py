@@ -1,6 +1,7 @@
 import datetime
 import os 
 import jwt 
+from flask import jsonify
 JWT_SECRET_KEY=os.getenv('JWT_SECRET_KEY')
 
 def token_gen(userId):
@@ -12,11 +13,12 @@ def token_gen(userId):
   return token
 
 def token_verify(token):
-  payload=jwt.decode(
-    token,
-    JWT_SECRET_KEY,
-    algorithms=['HS256']
-  )
-  if jwt.ExpiredSignatureError:
-    return None 
+  try:
+    payload=jwt.decode(
+      token,
+      JWT_SECRET_KEY,
+      algorithms=['HS256']
+    )
+  except jwt.ExpiredSignatureError:
+    return None
   return payload
