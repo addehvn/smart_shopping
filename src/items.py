@@ -144,8 +144,8 @@ def new_item(listId):
           'error':'list not found'
        }),403
 
-    sql='INSERT INTO items(listId, title , description , price) VALUES (%s,%s,%s,%s) '
-    values=(listId,data['title'],data['description'],data['price'])
+    sql='INSERT INTO items(listId, title , description , price, done) VALUES (%s,%s,%s,%s,%s) '
+    values=(listId,data['title'],data['description'],data['price'],data['done'])
     cursor.execute(sql,values)
     
     
@@ -178,11 +178,12 @@ def update_item(listId,itemId):
     
     token=token[1]
     payload=token_verify(token)
-    userId=payload['userId']
     if payload is None:
       return jsonify({
         'error':'token invalid!'
       }),401
+    userId=payload['userId']
+
     cursor.execute('USE smart_shopping')
     cursor.execute(
        'SELECT userId FROM shopping_list WHERE userId=%s AND listId=%s', 
@@ -195,17 +196,27 @@ def update_item(listId,itemId):
        return jsonify({
           'error':'list not valid'
        }),403
-    
+
+
+    cursor.execute('USE smart_shopping')
     fields=[]
     values=[]
 
     if 'title' in data:
         fields.append('title=%s')
         values.append(data['title'])
-    cursor.execute('USE smart_shopping')
+
     if 'description' in data:
         fields.append('description=%s')
         values.append(data['description'])
+
+    if 'price' in data:
+       fields.append('price=%s')
+       values.append(data['price'])
+
+    if 'done' in data:
+       fields.append('done=%s')
+       values.append(data['done'])
 
     if not fields:
        cursor.close()
@@ -217,10 +228,7 @@ def update_item(listId,itemId):
     values.append(itemId)
     values.append(listId)
     cursor.execute(sql,tuple(values))
-    cursor.execute(
-           'SELECT userId FROM shopping_list WHERE userId=%s AND listId=%s',
-           (userId,listId)
-        )
+ 
     mydb.commit()
     cursor.close()
     return jsonify({
@@ -270,10 +278,9 @@ def delete_item(listId,itemId):
        }),403
 
     sql='DELETE FROM items WHERE listId=%s AND  itemId=%s'
-    cursor.execute(f'UPDATE shopping_list SET total_price={calculate_price(listId)} WHERE listId=%s',(listId,))
     values=(listId,itemId)
     cursor.execute(sql,values)
-
+    cursor.execute(f'UPDATE shopping_list SET total_price={calculate_price(listId)} WHERE listId=%s',(listId,))
     check_item=cursor.rowcount
     if check_item==0:
        cursor.close()

@@ -43,8 +43,8 @@ def user_signup():
             "token":token 
         })
 
-@user_bp.post('/login/<int:userId>')
-def user_login(userId):
+@user_bp.post('/login/')
+def user_login():
         cursor=mydb.cursor()
         user_data=request.get_json()
         email=user_data.get('email')
@@ -54,14 +54,15 @@ def user_login(userId):
         if not password:
             return jsonify({"error":"password cannot be empty"}),400
         cursor.execute('USE smart_shopping')
-        sql='SELECT userId ,email ,password FROM users WHERE email=%s'
+        sql='SELECT userId,password FROM users WHERE email=%s'
         cursor.execute(sql,(email,))
         user=cursor.fetchone()
-        db_userId,db_email,db_password=user
-        check_password=bcrypt.checkpw(password.encode('utf-8'),db_password.encode('utf-8'))
-        token=token_gen(db_userId)
         if not user: 
             return jsonify({"error":"email or password is wrong!"}), 401
+        userId,db_password=user
+        check_password=bcrypt.checkpw(password.encode('utf-8'),db_password.encode('utf-8'))
+        token=token_gen(userId)
+        
         if not check_password:
             return jsonify({"error":"email or password is wrong!"}),401
         cursor.close()

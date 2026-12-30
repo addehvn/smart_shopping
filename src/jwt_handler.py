@@ -21,4 +21,6 @@ def token_verify(token):
     )
   except jwt.ExpiredSignatureError:
     return None
+  except jwt.InvalidTokenError:
+    return None
   return payload
