@@ -5,8 +5,9 @@ from price import calculate_price
 
 item_bp=Blueprint('items',__name__)
 
-@item_bp.get('/get_all/<int:listId>/<int:userId>')
-def get_all(listId,userId):
+@item_bp.get('/get_all/<int:listId>')
+def get_all(listId):
+    button=request.args.get('button')
     token=request.headers.get('Authorization')
     cursor=mydb.cursor()
     cursor.execute('USE smart_shopping')
@@ -29,14 +30,10 @@ def get_all(listId,userId):
       return jsonify({
         'error':'Unauthorized'
       }),401
-    if payload['userId']!=userId:
-      cursor.close()
-      return jsonify({
-        'message':'Unauthorized!'
-      }),403
+    userId=payload['userId']
 
     cursor.execute(
-       'SELECT userId FROM shopping_list WHERE userId=%s AND listId=%s',
+       'SELECT userId FROM shopping_list WHERE userId=%s AND listId=%s ',
        (userId,listId)
     )
 
@@ -48,9 +45,32 @@ def get_all(listId,userId):
           'error':'list not valid'
        }),403
     
-    sql='SELECT title , description , price FROM items WHERE listId=%s'
+    sql='SELECT title , description , price FROM items WHERE listId=%s AND appear=1'
     cursor.execute(sql,(listId,))
     result=cursor.fetchall()
+ 
+    if button=='complete' :
+       cursor.execute('''
+        SELECT title,description,total_price
+        FROM  shopping_list 
+        WHERE  listId=%s AND userId=%s 
+        ''',(listId,userId))
+       shopping_list=cursor.fetchone()
+       cursor.execute(
+          '''
+          SELECT title,description,price
+          FROM items
+          WHERE listId=%s AND done = 1 AND appear=1
+          ORDER BY updated_at DESC 
+          ''',(listId,)
+       )
+       items=cursor.fetchall()
+       cursor.close()
+       return jsonify({
+          'shopping_list':shopping_list,
+          'items':items
+       }),200
+      
     cursor.close()
     return jsonify({
       'error':'All items',
@@ -93,7 +113,7 @@ def get_one(listId,itemId,userId):
           'error':'list not valid'
        }),403
     cursor.execute('USE smart_shopping')
-    sql='SELECT title , description FROM items WHERE listId=%s and itemId=%s'
+    sql='SELECT title , description FROM items WHERE listId=%s AND itemId=%s'
     cursor.execute(sql,(listId,itemId))
     result=cursor.fetchone()
     cursor.execute(f'UPDATE shopping_list  SET total_price={calculate_price(listId)} WHERE listId=%s',(listId,))
@@ -144,8 +164,8 @@ def new_item(listId):
           'error':'list not found'
        }),403
 
-    sql='INSERT INTO items(listId, title , description , price, done) VALUES (%s,%s,%s,%s,%s) '
-    values=(listId,data['title'],data['description'],data['price'],data['done'])
+    sql='INSERT INTO items(listId, title , description , price, done , appear) VALUES (%s,%s,%s,%s,%s,%s) '
+    values=(listId,data['title'],data['description'],data['price'],data['done'], data['appear'])
     cursor.execute(sql,values)
     
     
@@ -218,6 +238,9 @@ def update_item(listId,itemId):
        fields.append('done=%s')
        values.append(data['done'])
 
+    if 'appear' in data:
+       fields.append('appear=%s')
+       values.append(data['appear'])
     if not fields:
        cursor.close()
        return jsonify({
@@ -233,64 +256,5 @@ def update_item(listId,itemId):
     cursor.close()
     return jsonify({
       'message':'updated successfully'
-    }),200
-
-@item_bp.delete('delete/<int:listId>/<int:itemId>')
-def delete_item(listId,itemId):
-    cursor=mydb.cursor()
-   
-    token=request.headers.get('Authorization')
-    if not token :
-       cursor.close()
-       return jsonify({
-          'error':'token invalid'
-       }),401
-
-    token=token.split()
-
-    if len(token)!=2 or token[0]!='Bearer':
-       cursor.close()
-       return jsonify({
-          'error':'token invalid'
-       }),401
-    token=token[1]
-    payload=token_verify(token)
-    userId=payload['userId']
-    if payload is None :
-       cursor.close()
-       return jsonify({
-          'error':'token invalid'
-       }),401
-    
-    cursor.execute('USE smart_shopping')
-
-    cursor.execute(
-       'SELECT userId FROM shopping_list WHERE userId=%s AND listId =%s',
-       (userId,listId)
-       )
-
-    check_user=cursor.fetchone()
-
-    if check_user is None:
-       cursor.close()
-       return jsonify({
-          'error':'item not valid'
-       }),403
-
-    sql='DELETE FROM items WHERE listId=%s AND  itemId=%s'
-    values=(listId,itemId)
-    cursor.execute(sql,values)
-    cursor.execute(f'UPDATE shopping_list SET total_price={calculate_price(listId)} WHERE listId=%s',(listId,))
-    check_item=cursor.rowcount
-    if check_item==0:
-       cursor.close()
-       return jsonify({
-          'error':'item not foud'
-       }),404
-    
-    mydb.commit()
-    cursor.close()
-    return jsonify({
-       'message':'item deleted successfully'
     }),200
 
